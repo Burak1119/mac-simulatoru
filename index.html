@@ -685,40 +685,57 @@ function vizOn(c){ if (!isLight()) return c; if (lum(c) > 0.55){ const v=[1,3,5]
 /* crests as cached images */
 const CREST = {};
 function shade(hex, f){ const v=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)); return `rgb(${v.map(x=>Math.round(f>0 ? x+(255-x)*f : x*(1+f))).join(",")})`; }
+function crestShape(team){ let h = 0; for (const ch of team.lid + team.id) h = (h*31 + ch.charCodeAt(0)) >>> 0; return ["shield","round","heater","square","shield","round"][h % 6]; }
+function crestPath(g, shape, X, Y, W, H){
+  g.beginPath();
+  if (shape === "round"){ g.arc(X+W/2, Y+H/2, Math.min(W,H)/2, 0, Math.PI*2); }
+  else if (shape === "square"){ const r = W*0.2; g.moveTo(X+r,Y); g.arcTo(X+W,Y,X+W,Y+H,r); g.arcTo(X+W,Y+H,X,Y+H,r); g.arcTo(X,Y+H,X,Y,r); g.arcTo(X,Y,X+W,Y,r); }
+  else if (shape === "heater"){ g.moveTo(X, Y); g.lineTo(X+W, Y); g.lineTo(X+W, Y+H*0.42); g.quadraticCurveTo(X+W, Y+H*0.86, X+W/2, Y+H); g.quadraticCurveTo(X, Y+H*0.86, X, Y+H*0.42); }
+  else { g.moveTo(X,Y+H*0.10); g.quadraticCurveTo(X+W*0.5,Y-H*0.03,X+W,Y+H*0.10); g.lineTo(X+W,Y+H*0.52); g.bezierCurveTo(X+W,Y+H*0.78,X+W*0.74,Y+H*0.92,X+W*0.5,Y+H); g.bezierCurveTo(X+W*0.26,Y+H*0.92,X,Y+H*0.78,X,Y+H*0.52); }
+  g.closePath();
+}
 function crestURL(team){
-  if (CREST[team.id]) return CREST[team.id];
+  if (CREST[team.id+team.lid]) return CREST[team.id+team.lid];
   const c = document.createElement("canvas"); c.width = 160; c.height = 184; const g = c.getContext("2d");
-  const s = 148, h = s*1.16, x = 6, y = 4, cx = 80;
-  const sp=(X,Y,Wd,Hd)=>{ g.beginPath(); g.moveTo(X,Y+Hd*0.10); g.quadraticCurveTo(X+Wd*0.5,Y-Hd*0.03,X+Wd,Y+Hd*0.10); g.lineTo(X+Wd,Y+Hd*0.52); g.bezierCurveTo(X+Wd,Y+Hd*0.78,X+Wd*0.74,Y+Hd*0.92,X+Wd*0.5,Y+Hd); g.bezierCurveTo(X+Wd*0.26,Y+Hd*0.92,X,Y+Hd*0.78,X,Y+Hd*0.52); g.closePath(); };
+  const shape = crestShape(team);
+  const W0 = shape === "round" || shape === "square" ? 152 : 148, H0 = shape === "round" || shape === "square" ? 152 : 172;
+  const x = (160-W0)/2, y = (184-H0)/2, cx = 80;
   const c1 = team.c1, c2 = team.c2;
   const rim = (Math.abs(lum(c1) - lum(c2)) < 0.12) ? (lum(c1) > 0.5 ? "#151515" : "#f4f4f5") : c2;
-  // outer rim with depth
-  g.save(); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 8; g.shadowOffsetY = 3;
-  sp(x,y,s,h); const rg = g.createLinearGradient(0,y,0,y+h); rg.addColorStop(0, shade(rim, .25)); rg.addColorStop(1, shade(rim, -.18)); g.fillStyle = rg; g.fill(); g.restore();
-  sp(x,y,s,h); g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = 2; g.stroke();
-  // field
-  const i = s*0.075; sp(x+i,y+i*1.05,s-2*i,h-2.1*i);
-  const fg = g.createLinearGradient(0,y,0,y+h); fg.addColorStop(0, shade(c1, .16)); fg.addColorStop(.55, c1); fg.addColorStop(1, shade(c1, -.22)); g.fillStyle = fg; g.fill();
-  g.save(); g.clip();
-  // lower band + chevron in second colour
-  g.fillStyle = rim; g.beginPath(); g.moveTo(x, y+h*0.66); g.lineTo(cx, y+h*0.86); g.lineTo(x+s, y+h*0.66); g.lineTo(x+s, y+h*0.74); g.lineTo(cx, y+h*0.94); g.lineTo(x, y+h*0.74); g.closePath(); g.fill();
-  // sheen
-  const sh = g.createLinearGradient(x, y, x+s*0.7, y+h*0.6); sh.addColorStop(0, "rgba(255,255,255,.28)"); sh.addColorStop(.5, "rgba(255,255,255,.06)"); sh.addColorStop(.51, "rgba(255,255,255,0)");
-  g.fillStyle = sh; g.fillRect(x, y, s, h*0.6);
-  g.restore();
-  // inner hairline
-  const j = s*0.13; sp(x+j,y+j*1.05,s-2*j,h-2.1*j); g.strokeStyle = lum(c1) > 0.6 ? "rgba(0,0,0,.22)" : "rgba(255,255,255,.32)"; g.lineWidth = 1.6; g.stroke();
-  // star
   const ink = lum(c1) > 0.6 ? "#151515" : "#ffffff";
-  g.fillStyle = ink; g.globalAlpha = .9; g.beginPath();
-  for (let k=0;k<10;k++){ const r = k%2 ? 4 : 9.5, a = -Math.PI/2 + k*Math.PI/5; g.lineTo(cx + Math.cos(a)*r, y+h*0.19 + Math.sin(a)*r); }
-  g.closePath(); g.fill(); g.globalAlpha = 1;
-  // abbreviation
-  let fs = s*0.29; g.font = `800 ${fs}px ${FF}`; const m = g.measureText(team.abbr).width; if (m > s*0.7){ fs *= s*0.7/m; g.font = `800 ${fs}px ${FF}`; }
+  const rimInk = lum(rim) > 0.6 ? "#151515" : "#ffffff";
+  g.save(); g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 8; g.shadowOffsetY = 3;
+  crestPath(g, shape, x, y, W0, H0); const rg = g.createLinearGradient(0,y,0,y+H0); rg.addColorStop(0, shade(rim, .25)); rg.addColorStop(1, shade(rim, -.18)); g.fillStyle = rg; g.fill(); g.restore();
+  crestPath(g, shape, x, y, W0, H0); g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = 2; g.stroke();
+  const i = W0*0.075; crestPath(g, shape, x+i, y+i, W0-2*i, H0-2*i);
+  const fg = g.createLinearGradient(0,y,0,y+H0); fg.addColorStop(0, shade(c1, .16)); fg.addColorStop(.55, c1); fg.addColorStop(1, shade(c1, -.22)); g.fillStyle = fg; g.fill();
+  g.save(); g.clip();
+  // name ribbon across the lower part
+  const ry = y + H0*0.60, rh = H0*0.17;
+  g.fillStyle = rim; g.fillRect(x, ry, W0, rh);
+  g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x, ry + rh - 3, W0, 3);
+  const sh = g.createLinearGradient(x, y, x+W0*0.7, y+H0*0.6); sh.addColorStop(0, "rgba(255,255,255,.26)"); sh.addColorStop(.5, "rgba(255,255,255,.05)"); sh.addColorStop(.51, "rgba(255,255,255,0)");
+  g.fillStyle = sh; g.fillRect(x, y, W0, ry - y);
+  g.restore();
+  // stars
+  g.fillStyle = ink; g.globalAlpha = .9;
+  const star = (sx, sy, R)=>{ g.beginPath(); for (let k=0;k<10;k++){ const r = k%2 ? R*0.42 : R, a = -Math.PI/2 + k*Math.PI/5; g.lineTo(sx + Math.cos(a)*r, sy + Math.sin(a)*r); } g.closePath(); g.fill(); };
+  const sy = y + H0*(shape==="round" ? 0.2 : 0.17);
+  star(cx, sy, 8.5); if (shape !== "round"){ star(cx-20, sy+3, 5.5); star(cx+20, sy+3, 5.5); }
+  g.globalAlpha = 1;
+  // initials
   g.textAlign = "center"; g.textBaseline = "middle";
+  let fs = W0*0.27; g.font = `800 ${fs}px ${FF}`; let m = g.measureText(team.abbr).width; if (m > W0*0.66){ fs *= W0*0.66/m; g.font = `800 ${fs}px ${FF}`; }
   g.shadowColor = lum(c1) > 0.6 ? "rgba(255,255,255,.4)" : "rgba(0,0,0,.45)"; g.shadowBlur = 3; g.shadowOffsetY = 1;
-  g.fillStyle = ink; g.fillText(team.abbr, cx, y+h*0.45);
-  return (CREST[team.id] = c.toDataURL("image/png"));
+  g.fillStyle = ink; g.fillText(team.abbr, cx, y + H0*0.42);
+  g.shadowColor = "transparent";
+  // team name on the ribbon
+  const name = team.lid === "tr1" ? trUpper(team.short || team.name) : (team.short || team.name).toUpperCase();
+  let ns = rh*0.62; g.font = `800 ${ns}px ${FF}`; const maxW = (shape === "round" ? W0*0.80 : W0*0.86) - 2*i; m = g.measureText(name).width; if (m > maxW){ ns *= maxW/m; g.font = `800 ${ns}px ${FF}`; }
+  g.fillStyle = rimInk; g.fillText(name, cx, ry + rh/2 + 1);
+  // inner hairline
+  const j = W0*0.13; crestPath(g, shape, x+j, y+j, W0-2*j, H0-2*j); g.strokeStyle = lum(c1) > 0.6 ? "rgba(0,0,0,.18)" : "rgba(255,255,255,.26)"; g.lineWidth = 1.4; g.stroke();
+  return (CREST[team.id+team.lid] = c.toDataURL("image/png"));
 }
 const img = (team, cls="") => `<img class="${cls}" src="${crestURL(team)}" alt="${esc(team.name)} arması">`;
 
