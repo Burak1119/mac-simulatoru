@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kanal Kokpiti</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kokpit">
+<meta name="theme-color" content="#eef0f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1118" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Düzen: üstte sabit kontrol şeridi, altında iki kanal yan yana, geniş ekranda sağda bildirim akışı */
+:root{
+  --bg:#eef0f5; --surface:#ffffff; --surface-2:#f5f6fa; --ink:#151a26; --muted:#5d6577; --line:#dde1ea;
+  --a:#d9482f; --a-soft:#fbe7e2; --b:#3656d4; --b-soft:#e5eafc;
+  --good:#127a41; --good-soft:#e0f2e7; --bad:#b4232c; --bad-soft:#fbe4e5;
+  --live:#e02424; --gold:#9a6408; --gold-soft:#fbf0da;
+  --shadow:0 1px 2px rgba(21,26,38,.05),0 6px 20px rgba(21,26,38,.05);
+  --f-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --f-body:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1118; --surface:#161a24; --surface-2:#1c2130; --ink:#e7eaf1; --muted:#98a1b3; --line:#283041;
+    --a:#ff7b63; --a-soft:#3a201b; --b:#7f97ff; --b-soft:#1d2544;
+    --good:#45cc86; --good-soft:#123222; --bad:#ff7a80; --bad-soft:#3a1a1d;
+    --live:#ff5a5a; --gold:#e9b44f; --gold-soft:#33280f;
+    --shadow:none; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1118; --surface:#161a24; --surface-2:#1c2130; --ink:#e7eaf1; --muted:#98a1b3; --line:#283041;
+  --a:#ff7b63; --a-soft:#3a201b; --b:#7f97ff; --b-soft:#1d2544;
+  --good:#45cc86; --good-soft:#123222; --bad:#ff7a80; --bad-soft:#3a1a1d;
+  --live:#ff5a5a; --gold:#e9b44f; --gold-soft:#33280f;
+  --shadow:none; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px;border-radius:6px}
+img{max-width:100%}
+
+.gutter{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.shell{max-width:1640px;margin:0 auto}
+
+/* Üst şerit */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:31;background:var(--bg)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar .shell{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+.brand svg{flex:none}
+.brand h1{font:700 19px/1 var(--f-display);letter-spacing:-.01em;margin:0}
+.mode{display:inline-flex;align-items:center;gap:6px;font:600 11px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.mode .pip{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.mode.on{color:var(--good);background:var(--good-soft);border-color:transparent}
+.mode.on .pip{background:var(--good);animation:pulse 1.8s ease-in-out infinite}
+.mode.demo{color:var(--gold);background:var(--gold-soft);border-color:transparent}
+.mode.demo .pip{background:var(--gold)}
+.status{font:500 12px/1.3 var(--f-num);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.controls{display:flex;flex-wrap:wrap;gap:6px}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13px/1 var(--f-body);padding:8px 11px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:var(--muted)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.ghost{background:transparent}
+.btn.busy svg{animation:spin .9s linear infinite}
+.btn .lbl-s{display:none}
+@media (max-width:620px){.btn .lbl-l{display:none}.btn .lbl-s{display:inline}.status{order:3;width:100%}}
+
+/* Örnek mod uyarısı */
+.demo-note{margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border-radius:12px;background:var(--gold-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent)}
+.demo-note p{margin:0;flex:1 1 320px}
+.demo-note b{color:var(--gold)}
+
+/* Özet */
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:16px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sum{background:var(--surface);padding:12px 14px;min-width:0}
+.sum .k{display:block;font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sum .v{display:block;margin-top:6px;font:600 20px/1.15 var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum .v.small{font:600 15px/1.35 var(--f-body);white-space:normal}
+.qbar{height:4px;border-radius:4px;background:var(--surface-2);margin-top:8px;overflow:hidden}
+.qbar i{display:block;height:100%;background:var(--good);border-radius:4px}
+.qbar i.warn{background:var(--gold)} .qbar i.bad{background:var(--bad)}
+@media (max-width:820px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Ana yerleşim */
+.layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);margin-top:16px;padding-bottom:40px}
+@media (min-width:900px){.layout{grid-template-columns:repeat(2,minmax(0,1fr))}.feed{grid-column:1/-1}}
+@media (min-width:1380px){
+  .layout{grid-template-columns:repeat(2,minmax(0,1fr)) 340px}
+  .feed{grid-column:auto;position:sticky;top:calc(env(safe-area-inset-top,0px) + 74px);align-self:start;max-height:calc(100vh - 96px);display:flex;flex-direction:column}
+  .feed .feed-scroll{overflow:auto}
+}
+
+/* Kanal kartı */
+.channel{--c:var(--a);--c-soft:var(--a-soft);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column}
+.channel[data-slot="1"]{--c:var(--b);--c-soft:var(--b-soft)}
+.ch-head{display:flex;align-items:center;gap:12px;padding:16px 18px 12px}
+.avatar{width:48px;height:48px;border-radius:50%;flex:none;object-fit:cover;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c);background:var(--c-soft)}
+.avatar.ini{display:grid;place-items:center;font:700 16px/1 var(--f-display);color:var(--c)}
+.ch-id{min-width:0;flex:1}
+.ch-id h2{margin:0;font:600 18px/1.2 var(--f-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-id p{margin:3px 0 0;color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.slot-tag{display:inline-flex;align-items:center;gap:5px;font:600 11px/1 var(--f-body);letter-spacing:.05em;text-transform:uppercase;color:var(--c)}
+.slot-tag::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.live-pill{flex:none;display:inline-flex;align-items:center;gap:6px;font:700 11px/1 var(--f-body);letter-spacing:.08em;color:#fff;background:var(--live);padding:6px 9px;border-radius:99px}
+.live-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.4s ease-in-out infinite}
+.ch-links{display:flex;flex-wrap:wrap;gap:6px;padding:0 18px 14px}
+.ch-links a,.ch-links span{font:500 12.5px/1 var(--f-body);padding:7px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);text-decoration:none;white-space:nowrap}
+.ch-links a:hover{border-color:var(--c);color:var(--c)}
+.ch-links span{color:var(--muted);cursor:not-allowed}
+.ch-err{margin:0 18px 14px;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-size:13px}
+
+.since{padding:0 18px;color:var(--muted);font-size:12px}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.8fr);gap:1px;margin:8px 18px 0;background:var(--line);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.stat{background:var(--surface);padding:12px;min-width:0}
+.stat .lbl{display:block;font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stat .num{display:block;margin:6px 0 4px;font:600 clamp(17px,.7vw + 11px,24px)/1.1 var(--f-num);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.delta{display:inline-block;font:600 12px/1 var(--f-num);font-variant-numeric:tabular-nums;padding:4px 6px;border-radius:6px;white-space:nowrap}
+.delta.up{color:var(--good);background:var(--good-soft)}
+.delta.down{color:var(--bad);background:var(--bad-soft)}
+.delta.zero{color:var(--muted);background:var(--surface-2)}
+.foot{padding:6px 18px 0;color:var(--muted);font-size:11.5px}
+
+.pulse{margin:14px 18px 0;padding:12px 14px 8px;border-radius:12px;background:var(--surface-2)}
+.pulse-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:4px 12px}
+.pulse-top .lbl{display:block;font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pulse-num{display:block;margin-top:4px;font:600 22px/1.1 var(--f-num);color:var(--c);font-variant-numeric:tabular-nums}
+.rate{font:500 12px/1.3 var(--f-num);color:var(--muted);font-variant-numeric:tabular-nums}
+.spark{display:block;width:100%;height:auto;margin-top:8px}
+.sp-base{stroke:var(--line);stroke-width:1}
+.sp-area{fill:var(--c);opacity:.15}
+.sp-line{fill:none;stroke:var(--c);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.sp-dot{fill:var(--c);stroke:var(--surface-2);stroke-width:2}
+.sp-axis{display:flex;justify-content:space-between;font:500 11px/1 var(--f-num);color:var(--muted);margin-top:4px}
+.spark-empty{margin-top:10px;padding:18px 0;text-align:center;color:var(--muted);font-size:12.5px;border-top:1px dashed var(--line)}
+
+.livebox{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:14px 18px 0;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--live) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--live) 35%,transparent);text-decoration:none}
+.livebox .dot{width:10px;height:10px;border-radius:50%;background:var(--live);animation:pulse 1.4s ease-in-out infinite}
+.livebox b{color:var(--live)}
+.livebox .v{font:600 15px/1 var(--f-num);font-variant-numeric:tabular-nums}
+.livebox .t{flex-basis:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upbox{margin:14px 18px 0;padding:10px 14px;border-radius:12px;border:1px dashed var(--line);color:var(--muted);font-size:13px}
+
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:18px 18px 8px}
+.sec-h h3{margin:0;font:600 13px/1 var(--f-display);letter-spacing:.02em}
+.sec-h small{color:var(--muted);font-size:12px}
+
+.vids{list-style:none;margin:0;padding:0 10px}
+.vid{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border-radius:10px}
+.vid:hover{background:var(--surface-2)}
+.thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--surface-2);max-width:100%}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-ph{position:absolute;inset:0;background:linear-gradient(135deg,hsl(var(--h) 60% 55%),hsl(calc(var(--h) + 40) 55% 35%))}
+.badge{position:absolute;right:5px;bottom:5px;font:600 10.5px/1 var(--f-num);padding:3px 5px;border-radius:4px;background:rgba(0,0,0,.78);color:#fff;letter-spacing:.02em}
+.badge.live{background:var(--live);font-family:var(--f-body);letter-spacing:.06em}
+.vbody{min-width:0}
+.vtitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35;text-decoration:none}
+a.vtitle:hover{color:var(--c)}
+.vmeta{margin-top:3px;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.vmeta a{color:var(--muted)}
+.vmeta a:hover{color:var(--c)}
+@media (max-width:520px){
+  .vid{grid-template-columns:96px minmax(0,1fr);gap:10px}
+  .vid .delta{grid-column:2;justify-self:start}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats .stat:last-child{grid-column:1/-1}
+}
+
+.cmts{list-style:none;margin:0;padding:0 18px 18px;display:grid;gap:8px}
+.cmt{padding:10px 12px;border-radius:10px;background:var(--surface-2);min-width:0}
+.cmt-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.cmt-h b{font-weight:600}
+.cmt-h time{color:var(--muted);font-size:12px}
+.cmt p{margin:4px 0 0;overflow-wrap:anywhere}
+.cmt .on{display:block;margin-top:4px;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty-line{margin:0;padding:0 18px 18px;color:var(--muted);font-size:13px}
+.ch-bottom{margin-top:auto}
+
+.placeholder{padding:28px 22px;display:grid;gap:10px;justify-items:start}
+.placeholder h2{margin:0;font:600 18px/1.2 var(--f-display)}
+.placeholder p{margin:0;color:var(--muted);max-width:52ch}
+.placeholder.loading h2::after{content:"";display:inline-block;width:14px;height:14px;margin-left:10px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--c);animation:spin .8s linear infinite;vertical-align:-1px}
+
+/* Bildirim akışı */
+.feed{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.feed-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.feed-h h2{margin:0;font:600 15px/1 var(--f-display)}
+.feed-h .btn{padding:6px 9px;font-size:12px}
+.feed-list{list-style:none;margin:0;padding:6px 8px 10px}
+.ev{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:8px;border-radius:8px}
+.ev time{font:500 11.5px/1.6 var(--f-num);color:var(--muted);font-variant-numeric:tabular-nums}
+.ev-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ev-ch{font-weight:600;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;min-width:0}
+.ev-ch::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.ev[data-slot="0"] .ev-ch::before{background:var(--a)}
+.ev[data-slot="1"] .ev-ch::before{background:var(--b)}
+.kind{font:600 10px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:3px 5px;border-radius:4px;background:var(--surface-2);color:var(--muted)}
+.k-new .kind{background:var(--b-soft);color:var(--b)}
+.k-live .kind{background:var(--live);color:#fff}
+.k-up .kind{background:var(--good-soft);color:var(--good)}
+.k-down .kind,.k-error .kind{background:var(--bad-soft);color:var(--bad)}
+.k-milestone .kind{background:var(--gold-soft);color:var(--gold)}
+.ev-text{display:block;margin-top:2px;font-size:13px;overflow-wrap:anywhere}
+.ev-text a{text-decoration:none}
+.ev-text a:hover{text-decoration:underline}
+.feed-empty{margin:0;padding:18px 16px;color:var(--muted);font-size:13px}
+
+/* Bildirim balonları */
+.toasts{position:fixed;z-index:50;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;width:min(360px,calc(100vw - 32px))}
+.toast{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;align-items:start;padding:12px 14px;border-radius:12px;background:var(--ink);color:var(--bg);box-shadow:0 8px 30px rgba(0,0,0,.25);animation:rise .25s ease-out}
+.toast i{width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--muted)}
+.toast[data-slot="0"] i{background:var(--a)} .toast[data-slot="1"] i{background:var(--b)}
+.toast.k-live i{background:var(--live)} .toast.k-error i{background:var(--bad)}
+.toast b{display:block;font-size:12.5px}
+.toast span{font-size:13px;overflow-wrap:anywhere}
+@media (max-width:520px){.toast{padding:10px 12px}.toast b{font-size:12px}.toast span{font-size:12.5px}.toast:nth-last-child(n+3){display:none}}
+
+/* Ayarlar */
+dialog{border:1px solid var(--line);border-radius:16px;padding:0;background:var(--surface);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog::backdrop{background:rgba(10,12,18,.55)}
+.dlg{display:grid;gap:16px;padding:20px}
+.dlg-h{display:flex;justify-content:space-between;align-items:center}
+.dlg-h h2{margin:0;font:600 20px/1.2 var(--f-display)}
+.x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;padding:4px 8px;color:var(--muted)}
+.field{display:grid;gap:6px}
+.field label{font-weight:600;font-size:13px}
+.field input,.field select{width:100%;font:14px/1.3 var(--f-body);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);min-width:0}
+.field input:focus,.field select:focus{outline:2px solid var(--b);outline-offset:0;border-color:transparent}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+.hint{margin:0;color:var(--muted);font-size:12.5px}
+.hint.warn{color:var(--gold)}
+.howto{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--surface-2)}
+.howto summary{cursor:pointer;font-weight:600;font-size:13px}
+.howto ol{margin:10px 0 4px;padding-left:20px;display:grid;gap:6px;font-size:13px}
+.howto a{color:var(--b)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;cursor:pointer}
+.check input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--b)}
+.check small{color:var(--muted)}
+.form-err{margin:0;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);font-size:13px}
+.dlg-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dlg-f .sp{flex:1}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rise{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="shell gutter">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="16" r="9" fill="var(--a)"/><circle cx="20" cy="16" r="9" fill="var(--b)" opacity=".85"/></svg>
+      <h1>Kanal Kokpiti</h1>
+      <span class="mode" id="mode"><span class="pip"></span><span id="mode-t">Örnek mod</span></span>
+    </div>
+    <span class="status" id="status" aria-live="polite"></span>
+    <div class="controls">
+      <button class="btn" id="b-refresh" type="button" title="Şimdi yenile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4v7h-7"/></svg>
+        <span class="lbl-l">Yenile</span><span class="lbl-s">Yenile</span>
+      </button>
+      <button class="btn" id="b-pause" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="pause-ico" d="M8 5v14M16 5v14"/></svg>
+        <span class="lbl-l" id="pause-t">Duraklat</span><span class="lbl-s" id="pause-ts">Dur</span>
+      </button>
+      <button class="btn" id="b-notify" type="button" aria-pressed="false" title="Masaüstü bildirimleri">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>
+        <span class="lbl-l">Bildirim</span><span class="lbl-s">Bildirim</span>
+      </button>
+      <button class="btn" id="b-sound" type="button" aria-pressed="false" title="Sesli uyarı">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg>
+        <span class="lbl-l">Ses</span><span class="lbl-s">Ses</span>
+      </button>
+      <button class="btn" id="b-settings" type="button" data-act="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+        <span class="lbl-l">Ayarlar</span><span class="lbl-s">Ayarlar</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="shell gutter">
+  <div class="demo-note" id="demo-note" hidden>
+    <p><b>Şu an örnek veriler gösteriliyor.</b> Kendi iki kanalını burada canlı görmek için Ayarlar'a ücretsiz bir YouTube API anahtarı ve kanal adlarını gir. Yaklaşık 5 dakikalık iş.</p>
+    <button class="btn primary" type="button" data-act="settings">Kurulumu başlat</button>
+  </div>
+
+  <section class="summary" id="summary" aria-label="Özet"></section>
+
+  <main class="layout">
+    <article class="channel" id="ch0" data-slot="0" aria-live="off"></article>
+    <article class="channel" id="ch1" data-slot="1" aria-live="off"></article>
+    <aside class="feed" aria-label="Bildirimler">
+      <div class="feed-h"><h2>Bildirim akışı</h2><button class="btn ghost" type="button" data-act="clear-feed">Temizle</button></div>
+      <div class="feed-scroll" id="feed"></div>
+    </aside>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <form class="dlg" id="set-form" novalidate>
+    <div class="dlg-h"><h2 id="dlg-title">Ayarlar</h2><button class="x" type="button" data-act="close" aria-label="Kapat">×</button></div>
+
+    <div class="field">
+      <label for="f-key">YouTube API anahtarı</label>
+      <div class="row"><input id="f-key" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"><button class="btn" type="button" data-act="toggle-key" id="b-showkey">Göster</button></div>
+      <p class="hint">Anahtar sadece bu bilgisayarda, bu tarayıcıda saklanır ve yalnızca YouTube'a istek atarken kullanılır.</p>
+    </div>
+
+    <details class="howto">
+      <summary>API anahtarını nasıl alırım? (ücretsiz)</summary>
+      <ol>
+        <li><a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a>'a Google hesabınla gir ve yeni bir proje oluştur. Adı önemli değil.</li>
+        <li><a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> sayfasını aç ve <b>Etkinleştir</b>'e bas.</li>
+        <li><b>API'ler ve Hizmetler → Kimlik bilgileri → Kimlik bilgisi oluştur → API anahtarı</b> yolunu izle.</li>
+        <li>Çıkan anahtarı kopyalayıp yukarıdaki kutuya yapıştır. Güvenlik için anahtarı düzenleyip <b>API kısıtlamaları</b>'ndan yalnızca YouTube Data API v3'ü seç. <b>Uygulama kısıtlamaları</b>'nı “Yok” bırak; arka plan bekçisi de aynı anahtarı kullanıyor.</li>
+      </ol>
+      <p class="hint">Kart bilgisi istenmez. Günlük 10.000 birimlik ücretsiz kota bu panel için yeterli.</p>
+    </details>
+
+    <div class="field">
+      <label for="f-ch0">1. kanal</label>
+      <input id="f-ch0" type="text" autocomplete="off" spellcheck="false" placeholder="@kanaladi ya da kanal linki">
+    </div>
+    <div class="field">
+      <label for="f-ch1">2. kanal</label>
+      <input id="f-ch1" type="text" autocomplete="off" spellcheck="false" placeholder="@ikincikanal ya da kanal linki">
+      <p class="hint">@kullanıcıadı, youtube.com/@... linki ya da UC ile başlayan kanal kimliği olur.</p>
+    </div>
+
+    <div class="field">
+      <label for="f-int">Yenileme sıklığı</label>
+      <select id="f-int">
+        <option value="30">30 saniyede bir</option>
+        <option value="60">Dakikada bir</option>
+        <option value="120">2 dakikada bir</option>
+        <option value="300">5 dakikada bir</option>
+        <option value="600">10 dakikada bir</option>
+      </select>
+      <p class="hint" id="quota-est"></p>
+    </div>
+
+    <label class="check" id="awake-row" hidden><input type="checkbox" id="f-awake"> <span>Panel açıkken ekran kapanmasın <small>(telefonu masada panel gibi kullanmak için)</small></span></label>
+
+    <p class="form-err" id="set-err" hidden></p>
+
+    <div class="dlg-f">
+      <button class="btn ghost" type="button" data-act="demo">Örnek verilere dön</button>
+      <span class="sp"></span>
+      <button class="btn" type="button" data-act="close">Vazgeç</button>
+      <button class="btn primary" type="submit">Kaydet ve başlat</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+const API = 'https://www.googleapis.com/youtube/v3/';
+const N_VIDS = 6;
+const DEMO_MS = 5000;
+const DAY_LIMIT = 10000;
+const APP = 'Kanal Kokpiti';
+
+/* ---------- yardımcılar ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const nf = new Intl.NumberFormat('tr-TR');
+const nfc = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
+const nf1 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const rtf = new Intl.RelativeTimeFormat('tr', { numeric: 'auto' });
+const tfm = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const tfs = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const dtf = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = u => (typeof u === 'string' && u.startsWith('https://')) ? esc(u) : '';
+const fmt = n => (n == null || Number.isNaN(n)) ? '–' : nf.format(n);
+const fmtBig = n => (n == null || Number.isNaN(n)) ? '–' : (Math.abs(n) >= 1e7 ? nfc.format(n) : nf.format(n));
+const fmtC = n => Math.abs(n) >= 100000 ? nfc.format(n) : nf.format(n);
+const signed = n => n > 0 ? '+' + fmtC(n) : n < 0 ? '−' + fmtC(-n) : '±0';
+const dcls = n => n > 0 ? 'up' : n < 0 ? 'down' : 'zero';
+const short = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+function ago(ts) {
+  const d = (ts - Date.now()) / 1000, a = Math.abs(d);
+  if (a < 60) return d > 0 ? 'birazdan' : 'az önce';
+  if (a < 3600) return rtf.format(Math.round(d / 60), 'minute');
+  if (a < 86400) return rtf.format(Math.round(d / 3600), 'hour');
+  if (a < 86400 * 30) return rtf.format(Math.round(d / 86400), 'day');
+  if (a < 86400 * 365) return rtf.format(Math.round(d / 86400 / 30), 'month');
+  return rtf.format(Math.round(d / 86400 / 365), 'year');
+}
+function parseDur(iso) {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(iso || '');
+  if (!m) return 0;
+  return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0);
+}
+function fmtDur(s) {
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = n => String(n).padStart(2, '0');
+  return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`;
+}
+const MILESTONES = [100, 250, 500, 1e3, 2500, 5e3, 1e4, 25e3, 5e4, 1e5, 25e4, 5e5, 1e6, 25e5, 5e6, 1e7, 25e6, 5e7, 1e8];
+function crossed(a, b) { let hit = 0; for (const m of MILESTONES) if (a < m && b >= m) hit = m; return hit; }
+
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('kk.' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem('kk.' + k, JSON.stringify(v)); } catch (_) {} }
+};
+
+/* ---------- ayarlar ---------- */
+const DEF = { key: '', ch: ['', ''], interval: 60, notify: false, sound: false, awake: false, resolved: {} };
+function loadSettings() {
+  const s = LS.get('settings', {}) || {};
+  return { ...DEF, ...s, ch: Array.isArray(s.ch) ? [s.ch[0] || '', s.ch[1] || ''] : ['', ''], resolved: s.resolved || {}, interval: +s.interval || 60 };
+}
+let settings = loadSettings();
+const saveSettings = () => LS.set('settings', settings);
+
+/* ---------- durum ---------- */
+const S = { mode: 'demo', slots: [], feed: [], pending: [], cycle: 0, nextAt: 0, paused: false, busy: false, lastUpdate: 0, unread: 0, startedAt: Date.now(), backoff: 0, lastErr: '' };
+function newSlot(i) {
+  return { i, id: null, empty: false, info: null, vids: [], comments: null, commentsOff: false, base: null, vidBase: {}, vidPrev: null, livePrev: null, known: new Set(), seenC: null, samples: [], gain: 0, error: null };
+}
+
+/* ---------- kota ---------- */
+function ptDay() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (_) { return new Date().toISOString().slice(0, 10); } }
+function quotaUsed() { const q = LS.get('quota', null); return q && q.day === ptDay() ? q.used : 0; }
+function addQuota(n) { const d = ptDay(); const q = LS.get('quota', null); const used = (q && q.day === d ? q.used : 0) + n; LS.set('quota', { day: d, used }); }
+function unitsPerCycle(nCh) { return nCh ? 1 + nCh + 1 + nCh / 3 : 0; }
+
+/* ---------- hatalar ---------- */
+class KKError extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail || ''; } }
+const ERR_TEXT = {
+  network: "YouTube'a ulaşılamadı. İnternet bağlantını kontrol et; panel bir sonraki turda yeniden dener.",
+  key: "API anahtarı geçersiz. Ayarlar'dan anahtarı yeniden yapıştır.",
+  quota: "Bugünkü YouTube kotası doldu. Kota Pasifik saatiyle gece yarısı (Türkiye'de sabah 10–11 arası) sıfırlanır. Panel 30 dakikada bir tekrar dener; Ayarlar'dan yenileme sıklığını azaltabilirsin.",
+  disabled: "Bu Google Cloud projesinde YouTube Data API v3 kapalı. Konsolda “Etkinleştir”e bas, birkaç dakika sonra tekrar dene.",
+  blocked: "API anahtarı bu sayfadan kullanılmaya izin vermiyor. Konsolda anahtarın “Uygulama kısıtlamaları” ayarını “Yok” yap; yalnızca API kısıtlaması kalsın.",
+  notfound: "Kanal bulunamadı. @kullanıcıadını ya da kanal linkini Ayarlar'dan kontrol et.",
+  other: 'YouTube beklenmedik bir hata döndürdü.'
+};
+function classify(reasons, message, status) {
+  const r = String(reasons || '').toLowerCase(), m = String(message || '').toLowerCase();
+  if (r.includes('quota') || r.includes('ratelimit') || r.includes('dailylimit')) return 'quota';
+  if (r.includes('keyinvalid') || r.includes('api_key_invalid') || m.includes('api key not valid') || m.includes('api key expired')) return 'key';
+  if (r.includes('accessnotconfigured') || r.includes('service_disabled') || m.includes('has not been used') || m.includes('is disabled')) return 'disabled';
+  if (r.includes('referer') || r.includes('referrer') || r.includes('blocked') || m.includes('referer') || m.includes('are blocked')) return 'blocked';
+  if (r.includes('notfound') || status === 404) return 'notfound';
+  return 'other';
+}
+const errText = e => (ERR_TEXT[e.code] || ERR_TEXT.other) + (e.code === 'other' && e.detail ? ` (${short(e.detail, 120)})` : '');
+
+/* ---------- YouTube API ---------- */
+async function yt(path, params) {
+  const q = new URLSearchParams(params);
+  q.set('key', settings.key);
+  let r;
+  try { r = await fetch(API + path + '?' + q.toString(), { cache: 'no-store' }); }
+  catch (_) { throw new KKError('network'); }
+  addQuota(1);
+  let j = null;
+  try { j = await r.json(); } catch (_) {}
+  if (!r.ok || (j && j.error)) {
+    const er = (j && j.error) || {};
+    const reasons = [...(er.errors || []).map(x => x.reason), ...(er.details || []).map(x => x.reason), er.status].filter(Boolean).join(' ');
+    throw new KKError(classify(reasons, er.message, r.status), er.message);
+  }
+  return j || {};
+}
+function parseChannel(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  try { s = decodeURIComponent(s); } catch (_) {}
+  let m = s.match(/(UC[\w-]{22})/); if (m) return { id: m[1] };
+  m = s.match(/\/user\/([^\/?#\s]+)/); if (m) return { username: m[1] };
+  m = s.match(/@([^\/?#\s]+)/); if (m) return { handle: '@' + m[1] };
+  m = s.match(/\/c\/([^\/?#\s]+)/); if (m) return { handle: '@' + m[1] };
+  if (!/[\s\/]/.test(s)) return { handle: '@' + s };
+  return null;
+}
+async function resolveSlot(s) {
+  const input = settings.ch[s.i].trim();
+  if (settings.resolved[input]) return settings.resolved[input];
+  const p = parseChannel(input);
+  if (!p) throw new KKError('notfound');
+  if (p.id) return p.id; // kimlik zaten belli, doğrulamayı ana çağrı yapar
+  const params = { part: 'id' };
+  if (p.username) params.forUsername = p.username; else params.forHandle = p.handle;
+  const j = await yt('channels', params);
+  const id = j.items && j.items[0] && j.items[0].id;
+  if (!id) throw new KKError('notfound');
+  settings.resolved = { ...settings.resolved, [input]: id };
+  saveSettings();
+  return id;
+}
+function pickThumb(t) { t = t || {}; return (t.medium || t.high || t.default || {}).url || null; }
+function mapInfo(it) {
+  const sn = it.snippet || {}, st = it.statistics || {};
+  return {
+    id: it.id, title: sn.title || 'Adsız kanal', handle: sn.customUrl || '', avatar: pickThumb(sn.thumbnails), initials: null,
+    subs: +st.subscriberCount || 0, subsHidden: !!st.hiddenSubscriberCount, views: +st.viewCount || 0, videoCount: +st.videoCount || 0
+  };
+}
+function mapVideo(v) {
+  const sn = v.snippet || {}, st = v.statistics || {}, ld = v.liveStreamingDetails || {};
+  return {
+    id: v.id, title: sn.title || '(başlıksız)', publishedAt: Date.parse(sn.publishedAt) || Date.now(), thumb: pickThumb(sn.thumbnails), hue: 220,
+    views: +st.viewCount || 0, likes: st.likeCount != null ? +st.likeCount : null, comments: st.commentCount != null ? +st.commentCount : null,
+    live: sn.liveBroadcastContent || 'none', viewers: ld.concurrentViewers != null ? +ld.concurrentViewers : null,
+    scheduled: ld.scheduledStartTime ? Date.parse(ld.scheduledStartTime) : null, dur: parseDur(v.contentDetails && v.contentDetails.duration)
+  };
+}
+function mapComment(it) {
+  const top = (it.snippet && it.snippet.topLevelComment) || {}, sn = top.snippet || {};
+  return { id: top.id || it.id, author: sn.authorDisplayName || 'Biri', text: sn.textOriginal || sn.textDisplay || '', t: Date.parse(sn.publishedAt) || Date.now(), videoId: sn.videoId || (it.snippet && it.snippet.videoId) || null };
+}
+const watchUrl = id => S.mode === 'demo' ? null : 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
+const studioVideoUrl = id => S.mode === 'demo' ? null : 'https://studio.youtube.com/video/' + encodeURIComponent(id) + '/analytics/tab-overview/period-default';
+const commentUrl = c => (S.mode === 'demo' || !c.videoId) ? null : `https://www.youtube.com/watch?v=${encodeURIComponent(c.videoId)}&lc=${encodeURIComponent(c.id)}`;
+
+async function liveCycle() {
+  S.cycle++;
+  const withComments = S.cycle % 3 === 1;
+  for (const s of S.slots) { s.error = null; s.empty = !settings.ch[s.i].trim(); }
+
+  await Promise.all(S.slots.filter(s => !s.empty && !s.id).map(async s => {
+    try { s.id = await resolveSlot(s); } catch (e) { s.error = e; }
+  }));
+  const active = S.slots.filter(s => !s.empty && s.id);
+  if (!active.length) return;
+
+  const chMap = {};
+  try {
+    const j = await yt('channels', { part: 'snippet,statistics,contentDetails', id: [...new Set(active.map(s => s.id))].join(',') });
+    (j.items || []).forEach(it => { chMap[it.id] = it; });
+  } catch (e) { active.forEach(s => { s.error = e; }); return; }
+
+  const plIds = {};
+  await Promise.all(active.map(async s => {
+    const it = chMap[s.id];
+    if (!it) { s.error = new KKError('notfound'); return; }
+    const up = it.contentDetails && it.contentDetails.relatedPlaylists && it.contentDetails.relatedPlaylists.uploads;
+    if (!up) { plIds[s.i] = []; return; }
+    try {
+      const pl = await yt('playlistItems', { part: 'contentDetails', playlistId: up, maxResults: String(N_VIDS) });
+      plIds[s.i] = (pl.items || []).map(x => x.contentDetails && x.contentDetails.videoId).filter(Boolean);
+    } catch (e) { if (e.code === 'notfound') plIds[s.i] = []; else s.error = e; }
+  }));
+
+  const allIds = [...new Set(Object.values(plIds).flat())];
+  const vMap = {};
+  let vErr = null;
+  if (allIds.length) {
+    try {
+      const vj = await yt('videos', { part: 'snippet,statistics,liveStreamingDetails,contentDetails', id: allIds.join(',') });
+      (vj.items || []).forEach(v => { vMap[v.id] = mapVideo(v); });
+    } catch (e) { vErr = e; }
+  }
+
+  const cMap = {};
+  if (withComments) {
+    await Promise.all(active.map(async s => {
+      if (s.commentsOff || !chMap[s.id]) return;
+      try {
+        const cj = await yt('commentThreads', { part: 'snippet', allThreadsRelatedToChannelId: s.id, maxResults: '10', order: 'time', textFormat: 'plainText' });
+        cMap[s.i] = (cj.items || []).map(mapComment);
+      } catch (e) {
+        if (!['quota', 'network', 'key'].includes(e.code)) { s.commentsOff = true; s.comments = null; }
+      }
+    }));
+  }
+
+  for (const s of active) {
+    const it = chMap[s.id];
+    if (!it) continue;
+    let vids = null;
+    if (plIds[s.i]) {
+      if (vErr && plIds[s.i].length) s.error = vErr;
+      else vids = plIds[s.i].map(id => vMap[id]).filter(Boolean);
+    }
+    applyUpdate(s, mapInfo(it), vids, cMap[s.i] || null);
+  }
+}
+
+/* ---------- değişimleri yakala ---------- */
+function emit(s, kind, text, href, quiet) {
+  const ev = { t: Date.now(), slot: s ? s.i : -1, ch: s ? (s.info ? s.info.title : `Kanal ${s.i + 1}`) : 'Panel', avatar: s && s.info ? s.info.avatar : null, kind, text, href: href || null, quiet: !!quiet };
+  S.feed.unshift(ev);
+  if (S.feed.length > 150) S.feed.pop();
+  S.pending.push(ev);
+}
+function applyUpdate(s, info, vids, comments) {
+  const now = Date.now();
+  const first = !s.base;
+  const prev = s.info;
+  s.info = info;
+  if (first) {
+    s.base = { subs: info.subs, views: info.views, videos: info.videoCount, t: now };
+    emit(s, 'info', 'Takip başladı', null, true);
+  } else if (prev && !info.subsHidden && info.subs !== prev.subs) {
+    emit(s, info.subs > prev.subs ? 'up' : 'down', `Abone sayısı ${fmt(prev.subs)} → ${fmt(info.subs)}`);
+  }
+
+  if (vids) {
+    let inc = 0;
+    for (const v of vids) {
+      const href = watchUrl(v.id);
+      if (!(v.id in s.vidBase)) s.vidBase[v.id] = v.views;
+      const pv = s.vidPrev ? s.vidPrev[v.id] : undefined;
+      if (pv != null && v.views > pv) inc += v.views - pv;
+
+      if (!first && !s.known.has(v.id) && v.publishedAt > s.base.t - 12 * 3600e3) {
+        if (v.live === 'upcoming') emit(s, 'info', `Planlı yayın eklendi: “${short(v.title, 70)}”`, href);
+        else if (v.live !== 'live') emit(s, 'new', `Yeni video yayında: “${short(v.title, 70)}”`, href);
+      }
+      if (!first && pv != null) {
+        const m = crossed(pv, v.views);
+        if (m) emit(s, 'milestone', `“${short(v.title, 60)}” ${fmt(m)} izlenmeyi geçti`, href);
+      }
+      const pl = s.livePrev ? s.livePrev[v.id] : undefined;
+      if (v.live === 'live' && pl !== 'live') {
+        emit(s, 'live', first ? `Şu an canlı yayındasın: “${short(v.title, 60)}”` : `Canlı yayın başladı: “${short(v.title, 60)}”`, href, first);
+      }
+      if (pl === 'live' && v.live !== 'live') emit(s, 'info', `Canlı yayın bitti: “${short(v.title, 60)}”`, href);
+    }
+    s.gain += inc;
+    s.vidPrev = Object.fromEntries(vids.map(v => [v.id, v.views]));
+    s.livePrev = Object.fromEntries(vids.map(v => [v.id, v.live]));
+    vids.forEach(v => s.known.add(v.id));
+    s.vids = vids;
+    s.samples.push({ t: now, g: s.gain });
+    if (s.samples.length > 1000) s.samples.shift();
+  }
+
+  if (comments) {
+    if (s.seenC) {
+      const fresh = comments.filter(c => !s.seenC.has(c.id));
+      fresh.slice(0, 3).reverse().forEach(c => emit(s, 'comment', `${short(c.author, 40)}: ${short(c.text, 110)}`, commentUrl(c)));
+      if (fresh.length > 3) emit(s, 'comment', `+${fresh.length - 3} yeni yorum daha`, null);
+    }
+    s.seenC = new Set([...(s.seenC || []), ...comments.map(c => c.id)]);
+    s.comments = comments;
+  }
+}
+
+/* ---------- örnek mod ---------- */
+const DEMO = {};
+const H = 3600e3, D = 24 * H;
+function dv(id, title, age, views, likes, comments, dur, hue) {
+  return { id, title, publishedAt: Date.now() - age, thumb: null, hue, views, likes, comments, live: 'none', viewers: null, scheduled: null, dur };
+}
+function dc(id, author, text, videoId, age) { return { id, author, text, videoId, t: Date.now() - age }; }
+const DEMO_COMMENTS = [
+  ['Elif K.', 'Bu videoyu üç kere izledim, kurgu çok iyi olmuş'],
+  ['Can', 'Bir sonraki videoda ayarlarını da gösterir misin?'],
+  ['Zeynep', 'Canlı yayın ne zaman, bekliyoruz'],
+  ['Ahmet Y.', 'Arkadaki müzik ne, söyleyebilir misin?'],
+  ['Deniz', 'Kapadokya videosundan beri takipteyim'],
+  ['Mert', 'Bu sefer gerçekten güldüm'],
+  ['Selin', 'Kanalın büyüdükçe kalite de artıyor']
+];
+function demoSetup() {
+  DEMO.tick = 0; DEMO.cseq = 0;
+  DEMO.ch = [
+    {
+      info: { id: 'demo-a', title: 'Örnek Kanal · Oyun', handle: '@ornekoyun', avatar: null, initials: 'OY', subs: 48200, subsHidden: false, views: 6120400, videoCount: 312 },
+      vids: [
+        dv('a1', 'Yeni sezonun ilk bölümü: her şey değişmiş', 5 * H, 9862, 712, 88, 1262, 8),
+        dv('a2', 'Bu haritada kimsenin fark etmediği 7 detay', 1.3 * D, 21510, 1430, 172, 845, 200),
+        dv('a3', 'Gece maratonu yayın tekrarı', 2.6 * D, 9105, 402, 35, 10822, 260),
+        dv('a4', 'En zor bölümü 10 dakikada bitirdim', 4 * D, 33780, 2210, 260, 655, 30),
+        dv('a5', 'O an… #shorts', 5.2 * D, 120400, 6900, 140, 41, 330),
+        dv('a6', 'FPS nasıl artar? Ayar rehberi', 8 * D, 56200, 2980, 410, 932, 160)
+      ],
+      comments: [
+        dc('ca1', 'Burak T.', 'İlk bölüm efsane olmuş, devamı ne zaman?', 'a1', 40 * 60e3),
+        dc('ca2', 'Ece', 'Harita detaylarını hiç fark etmemiştim', 'a2', 3 * H),
+        dc('ca3', 'Oğuz', 'Ayar rehberi işime yaradı, FPS ikiye katlandı', 'a6', 9 * H)
+      ]
+    },
+    {
+      info: { id: 'demo-b', title: 'Örnek Kanal · Vlog', handle: '@ornekvlog', avatar: null, initials: 'VL', subs: 12900, subsHidden: false, views: 1384200, videoCount: 146 },
+      vids: [
+        dv('b1', 'Bir günüm: sabah 6’dan gece 2’ye', 20 * H, 2474, 288, 41, 1105, 20),
+        dv('b2', 'Kapadokya’da 48 saat', 3 * D, 11840, 960, 122, 1490, 35),
+        dv('b3', 'Masa düzenim (2026 güncel)', 6 * D, 7420, 511, 64, 724, 210),
+        dv('b4', 'Sorularınızı cevapladım', 9 * D, 5310, 402, 98, 1830, 280),
+        dv('b5', 'Kamera ayarlarım #shorts', 11 * D, 64100, 3800, 77, 38, 300),
+        dv('b6', 'İlk videoma tepki', 14 * D, 9980, 870, 143, 610, 50)
+      ],
+      comments: [
+        dc('cb1', 'Melis', 'Sabah rutinini çok sevdim', 'b1', 2 * H),
+        dc('cb2', 'Kaan', 'Kapadokya’da hangi otelde kaldın?', 'b2', 7 * H)
+      ]
+    }
+  ];
+}
+function demoTick() {
+  DEMO.tick++;
+  const t = DEMO.tick;
+  if (t > 1) {
+    DEMO.ch.forEach((c, ci) => {
+      let added = 0;
+      c.vids.forEach((v, idx) => {
+        if (v.live === 'upcoming') return;
+        const w = v.live === 'live' ? 14 : Math.max(2, 26 - idx * 5);
+        const inc = Math.round(Math.random() * w * (ci === 0 ? 1.6 : 0.9));
+        v.views += inc; added += inc;
+        if (Math.random() < 0.35) v.likes += 1 + Math.round(Math.random() * 3);
+        if (v.live === 'live') v.viewers = Math.max(40, v.viewers + Math.round((Math.random() - 0.35) * 30));
+      });
+      c.info.views += added;
+    });
+    if (t === 3) {
+      const b = DEMO.ch[1];
+      b.vids.unshift({ ...dv('b-live', 'Canlı: Sorularınızı cevaplıyorum', 0, 0, 12, 0, 0, 345), live: 'live', viewers: 184 });
+      b.vids.length = N_VIDS; b.info.videoCount++;
+    }
+    if (t % 4 === 0) DEMO.ch[0].info.subs += 100;
+    if (t === 6) DEMO.ch[1].info.subs += 100;
+    if (t === 2 || t === 5 || (t > 5 && t % 3 === 0)) {
+      const ci = t % 2, c = DEMO.ch[ci], [author, text] = DEMO_COMMENTS[DEMO.cseq++ % DEMO_COMMENTS.length];
+      c.comments.unshift(dc('cd' + t, author, text, c.vids[Math.floor(Math.random() * 3)].id, 0));
+      c.comments.length = Math.min(c.comments.length, 10);
+    }
+    if (t === 8) {
+      const a = DEMO.ch[0];
+      a.vids.unshift(dv('a-new', 'Gizli bölümü bulduk! (2. bölüm)', 0, 0, 0, 0, 1384, 120));
+      a.vids.length = N_VIDS; a.info.videoCount++;
+    }
+    if (t === 16) {
+      const lv = DEMO.ch[1].vids.find(v => v.live === 'live');
+      if (lv) { lv.live = 'none'; lv.viewers = null; lv.dur = 2710; }
+    }
+  }
+  S.slots.forEach((s, i) => {
+    const c = DEMO.ch[i];
+    applyUpdate(s, { ...c.info }, c.vids.map(v => ({ ...v })), c.comments.map(x => ({ ...x })));
+  });
+}
+
+/* ---------- döngü ---------- */
+const intervalMs = () => S.mode === 'demo' ? DEMO_MS : settings.interval * 1000;
+async function runCycle() {
+  if (S.busy) return;
+  S.busy = true;
+  S.pending = [];
+  renderControls(); updateStatus();
+  try {
+    if (S.mode === 'demo') demoTick(); else await liveCycle();
+    S.lastUpdate = Date.now();
+  } catch (e) { console.error(e); }
+  noteErrors();
+  S.busy = false;
+  S.nextAt = Date.now() + (S.backoff || intervalMs());
+  S.backoff = 0;
+  renderAll();
+  flush();
+}
+function noteErrors() {
+  const errs = S.slots.map(s => s.error).filter(Boolean);
+  if (errs.some(e => e.code === 'quota')) S.backoff = 30 * 60e3;
+  const code = errs.length ? errs[0].code : '';
+  if (code && code !== S.lastErr) emit(null, 'error', errText(errs[0]));
+  S.lastErr = code;
+}
+function start() {
+  S.mode = settings.key ? 'live' : 'demo';
+  S.slots = [newSlot(0), newSlot(1)];
+  S.feed = []; S.cycle = 0; S.lastErr = ''; S.lastUpdate = 0; S.startedAt = Date.now();
+  S.slots.forEach(s => { s.empty = S.mode === 'live' && !settings.ch[s.i].trim(); });
+  if (S.mode === 'demo') demoSetup();
+  renderAll();
+  runCycle();
+}
+setInterval(() => {
+  if (!S.paused && !S.busy && S.nextAt && Date.now() >= S.nextAt) runCycle();
+  updateStatus();
+}, 1000);
+window.addEventListener('online', () => { if (!S.paused) runCycle(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.unread = 0; updateTitle(); } });
+
+/* ---------- uyarılar ---------- */
+let actx = null;
+function chime(kind) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const notes = kind === 'live' ? [660, 880, 1100] : [740, 990];
+    notes.forEach((f, k) => {
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + k * 0.13;
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+      o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.4);
+    });
+  } catch (_) {}
+}
+const KIND_LABEL = { new: 'Yeni video', live: 'Canlı', comment: 'Yorum', up: 'Abone', down: 'Abone', milestone: 'Eşik', info: 'Bilgi', error: 'Hata' };
+function toast(ev) {
+  const box = $('#toasts');
+  const el = document.createElement('div');
+  el.className = 'toast k-' + ev.kind;
+  el.dataset.slot = String(ev.slot);
+  el.innerHTML = `<i></i><div><b></b><span></span></div>`;
+  el.querySelector('b').textContent = ev.ch ? `${ev.ch} · ${KIND_LABEL[ev.kind] || ''}` : (KIND_LABEL[ev.kind] || '');
+  el.querySelector('span').textContent = ev.text;
+  box.appendChild(el);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => el.remove(), ev.kind === 'error' ? 10000 : 6500);
+}
+function flush() {
+  const evs = S.pending.filter(e => !e.quiet);
+  S.pending = [];
+  if (!evs.length) return;
+  evs.slice(0, 3).forEach(toast);
+  if (evs.length > 3) toast({ kind: 'info', slot: -1, ch: '', text: `+${evs.length - 3} bildirim daha, akışta görebilirsin` });
+  if (settings.sound) chime(evs.some(e => e.kind === 'live') ? 'live' : 'normal');
+  if (settings.notify && 'Notification' in window && Notification.permission === 'granted') {
+    evs.slice(0, 4).forEach(e => showNote(`${e.ch} · ${KIND_LABEL[e.kind] || ''}`, e.text, e.avatar, 'kk-' + e.slot + '-' + e.kind + '-' + e.t));
+  }
+  if (document.hidden) { S.unread += evs.length; updateTitle(); }
+}
+let swReg = null;
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+}
+function showNote(title, body, icon, tag) {
+  const opts = { body, icon: icon || 'icon-192.png', badge: 'icon-192.png', tag };
+  if (swReg && swReg.showNotification) { swReg.showNotification(title, opts).catch(() => {}); return; }
+  try { const n = new Notification(title, opts); n.onclick = () => { window.focus(); n.close(); }; } catch (_) {}
+}
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+/* ekranı açık tut */
+let wakeLock = null;
+async function applyWake() {
+  if (!('wakeLock' in navigator)) return;
+  try {
+    if (settings.awake && !document.hidden && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!settings.awake && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (_) { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', applyWake);
+
+function updateTitle() { document.title = (S.unread ? `(${S.unread}) ` : '') + APP; }
+
+/* ---------- çizim ---------- */
+function rateText(samples) {
+  if (samples.length < 2) return 'ölçülüyor…';
+  const last = samples[samples.length - 1];
+  let ref = samples[0];
+  for (let k = samples.length - 1; k >= 0; k--) { if (last.t - samples[k].t >= 10 * 60e3) { ref = samples[k]; break; } }
+  const dtMin = (last.t - ref.t) / 60e3;
+  if (dtMin <= 0) return 'ölçülüyor…';
+  const dg = last.g - ref.g, per = dg / dtMin;
+  const label = dtMin >= 9.5 ? 'son 10 dk' : dtMin < 1 ? `son ${Math.round(dtMin * 60)} sn` : `son ${Math.round(dtMin)} dk`;
+  return `${label}: ${signed(dg)} · dakikada ~${per >= 10 ? fmt(Math.round(per)) : nf1.format(per)}`;
+}
+function spark(samples) {
+  if (samples.length < 2) return `<div class="spark-empty">Grafik birkaç güncellemeden sonra çizilecek</div>`;
+  const W = 400, Ht = 64, P = 5;
+  const pts = samples.length > 240 ? samples.filter((_, k) => k % Math.ceil(samples.length / 240) === 0 || k === samples.length - 1) : samples;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, g0 = pts[0].g, g1 = Math.max(pts[pts.length - 1].g, g0 + 1);
+  const X = t => P + (W - 2 * P) * (t - t0) / Math.max(1, t1 - t0);
+  const Y = g => Ht - P - (Ht - 2 * P) * (g - g0) / (g1 - g0);
+  const line = pts.map((p, k) => `${k ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`).join('');
+  const area = `${line}L${X(t1).toFixed(1)},${Ht - P}L${X(t0).toFixed(1)},${Ht - P}Z`;
+  return `<svg class="spark" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Bu oturumdaki izlenme artışı">
+    <line class="sp-base" x1="${P}" x2="${W - P}" y1="${Ht - P}" y2="${Ht - P}"/>
+    <path class="sp-area" d="${area}"/><path class="sp-line" d="${line}"/>
+    <circle class="sp-dot" cx="${X(t1).toFixed(1)}" cy="${Y(pts[pts.length - 1].g).toFixed(1)}" r="4"/></svg>
+    <div class="sp-axis"><span>${tfm.format(t0)}</span><span>şimdi</span></div>`;
+}
+const link = (href, inner, cls, title) => href
+  ? `<a ${cls ? `class="${cls}" ` : ''}href="${safeUrl(href)}" target="_blank" rel="noopener"${title ? ` title="${esc(title)}"` : ''}>${inner}</a>`
+  : `<span ${cls ? `class="${cls}"` : ''}>${inner}</span>`;
+
+function renderSlot(s) {
+  const el = document.getElementById('ch' + s.i);
+  const tag = `<span class="slot-tag">Kanal ${s.i + 1}</span>`;
+  if (s.empty) {
+    el.innerHTML = `<div class="placeholder">${tag}<h2>Kanal eklenmedi</h2><p>${s.i === 1 ? 'İkinci kanalını' : 'Bu kanalı'} Ayarlar'dan ekle; burada yan yana görünecek.</p><button class="btn" type="button" data-act="settings">Kanal ekle</button></div>`;
+    return;
+  }
+  if (!s.info) {
+    el.innerHTML = s.error
+      ? `<div class="placeholder">${tag}<h2>Kanal yüklenemedi</h2><p>${esc(errText(s.error))}</p><button class="btn" type="button" data-act="settings">Ayarları aç</button></div>`
+      : `<div class="placeholder loading">${tag}<h2>Yükleniyor</h2><p>Kanal bilgileri YouTube'dan alınıyor.</p></div>`;
+    return;
+  }
+  const I = s.info, demo = S.mode === 'demo';
+  const live = s.vids.find(v => v.live === 'live');
+  const upc = s.vids.find(v => v.live === 'upcoming');
+  const avatar = I.avatar
+    ? `<img class="avatar" src="${safeUrl(I.avatar)}" alt="" referrerpolicy="no-referrer">`
+    : `<div class="avatar ini" aria-hidden="true">${esc(I.initials || I.title.slice(0, 2).toUpperCase())}</div>`;
+  const st = demo ? null : 'https://studio.youtube.com/channel/' + encodeURIComponent(I.id);
+  const linkSet = [
+    ['Studio', st && st + '/videos'],
+    ['Analiz', st && st + '/analytics/tab-overview/period-default'],
+    ['Yorumlar', st && st + '/comments/inbox'],
+    ['Kanal sayfası', demo ? null : 'https://www.youtube.com/channel/' + encodeURIComponent(I.id)]
+  ].map(([t, h]) => h ? `<a href="${safeUrl(h)}" target="_blank" rel="noopener">${t}</a>` : `<span title="Örnek modda kapalı">${t}</span>`).join('');
+
+  const b = s.base || I;
+  const dSubs = I.subs - b.subs, dViews = I.views - b.views, dVids = I.videoCount - b.videos;
+  const subsBlock = I.subsHidden
+    ? `<span class="num">Gizli</span><span class="delta zero">gizli</span>`
+    : `<span class="num">${fmtBig(I.subs)}</span><span class="delta ${dcls(dSubs)}">${signed(dSubs)}</span>`;
+
+  const vids = s.vids.map(v => {
+    const dl = v.views - (s.vidBase[v.id] ?? v.views);
+    const href = watchUrl(v.id);
+    const img = v.thumb ? `<img src="${safeUrl(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="thumb-ph" style="--h:${+v.hue || 220}"></span>`;
+    const badge = v.live === 'live' ? '<span class="badge live">CANLI</span>' : v.live === 'upcoming' ? '<span class="badge">PLANLI</span>' : v.dur ? `<span class="badge">${fmtDur(v.dur)}</span>` : '';
+    const when = v.live === 'upcoming' && v.scheduled ? 'Başlangıç ' + dtf.format(v.scheduled) : ago(v.publishedAt);
+    const meta = [
+      when,
+      v.live === 'live' && v.viewers != null ? `<b>${fmt(v.viewers)}</b> izleyici` : `${fmt(v.views)} izlenme`,
+      v.likes != null ? `${fmt(v.likes)} beğeni` : null,
+      v.comments != null ? `${fmt(v.comments)} yorum` : null,
+      studioVideoUrl(v.id) ? link(studioVideoUrl(v.id), 'Studio', '', 'Bu videonun Studio analizini aç') : null
+    ].filter(Boolean).join(' · ');
+    return `<li class="vid">
+      ${link(href, img + badge, 'thumb')}
+      <div class="vbody">${link(href, esc(v.title), 'vtitle')}<div class="vmeta">${meta}</div></div>
+      <span class="delta ${dcls(dl)}" title="Bu pencere açıldığından beri">${signed(dl)}</span></li>`;
+  }).join('');
+
+  const vtitle = id => { const v = s.vids.find(x => x.id === id); return v ? v.title : ''; };
+  let cmts;
+  if (s.commentsOff) cmts = `<p class="empty-line">Bu kanalın yorumları alınamadı (yorumlar kapalı olabilir).</p>`;
+  else if (!s.comments) cmts = `<p class="empty-line">Yorumlar yükleniyor…</p>`;
+  else if (!s.comments.length) cmts = `<p class="empty-line">Henüz yorum yok.</p>`;
+  else cmts = `<ul class="cmts">${s.comments.slice(0, 3).map(c => `<li class="cmt">
+      <div class="cmt-h"><b>${esc(c.author)}</b><time>${ago(c.t)}</time></div>
+      <p>${commentUrl(c) ? link(commentUrl(c), esc(short(c.text, 220))) : esc(short(c.text, 220))}</p>
+      ${vtitle(c.videoId) ? `<span class="on">${esc(vtitle(c.videoId))}</span>` : ''}</li>`).join('')}</ul>`;
+
+  el.innerHTML = `
+    <header class="ch-head">${avatar}
+      <div class="ch-id"><h2 title="${esc(I.title)}">${esc(I.title)}</h2><p>${tag}${I.handle ? `<span>${esc(I.handle)}</span>` : ''}</p></div>
+      ${live ? '<span class="live-pill">CANLI</span>' : ''}
+    </header>
+    <nav class="ch-links" aria-label="${esc(I.title)} bağlantıları">${linkSet}</nav>
+    ${s.error ? `<div class="ch-err">${esc(errText(s.error))}</div>` : ''}
+    <div class="since">Değişimler bu pencere açıldığından beri (${tfm.format(S.startedAt)})</div>
+    <div class="stats">
+      <div class="stat"><span class="lbl">Abone</span>${subsBlock}</div>
+      <div class="stat"><span class="lbl">Toplam izlenme</span><span class="num">${fmtBig(I.views)}</span><span class="delta ${dcls(dViews)}">${signed(dViews)}</span></div>
+      <div class="stat"><span class="lbl">Video</span><span class="num">${fmt(I.videoCount)}</span><span class="delta ${dcls(dVids)}">${signed(dVids)}</span></div>
+    </div>
+    ${!I.subsHidden && I.subs >= 1000 ? `<div class="foot">YouTube abone sayısını herkese açık olarak yuvarlar; kesin sayı Studio'da.</div>` : ''}
+    ${live ? `${link(watchUrl(live.id), `<span class="dot"></span><b>Canlı yayındasın</b><span class="v">${live.viewers != null ? fmt(live.viewers) + ' izleyici' : ''}</span><span class="t">${esc(live.title)}</span>`, 'livebox')}`
+      : upc ? `<div class="upbox">Planlı yayın: ${esc(upc.title)}${upc.scheduled ? ' · ' + dtf.format(upc.scheduled) : ''}</div>` : ''}
+    <div class="pulse">
+      <div class="pulse-top">
+        <div><span class="lbl">Son ${N_VIDS} videoya gelen izlenme</span><span class="pulse-num">${signed(s.gain)}</span></div>
+        <span class="rate">${rateText(s.samples)}</span>
+      </div>
+      ${spark(s.samples)}
+    </div>
+    <div class="sec-h"><h3>Son videolar</h3><small>sağdaki sayı: bu oturumdaki artış</small></div>
+    <ul class="vids">${vids || '<li class="empty-line">Bu kanalda henüz video yok.</li>'}</ul>
+    <div class="ch-bottom">
+      <div class="sec-h"><h3>Son yorumlar</h3>${st ? `<small>${link(st + '/comments/inbox', 'Hepsini Studio’da aç')}</small>` : ''}</div>
+      ${cmts}
+    </div>`;
+  el.querySelectorAll('img').forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
+}
+
+function renderSummary() {
+  const ready = S.slots.filter(s => s.info);
+  const subs = ready.reduce((a, s) => a + (s.info.subsHidden ? 0 : s.info.subs), 0);
+  const gain = ready.reduce((a, s) => a + s.gain, 0);
+  const lives = ready.filter(s => s.vids.some(v => v.live === 'live'));
+  const used = quotaUsed();
+  const pct = Math.min(100, used / DAY_LIMIT * 100);
+  const nCh = S.mode === 'live' ? settings.ch.filter(c => c.trim()).length : 0;
+  const quota = S.mode === 'demo'
+    ? `<span class="v small">Örnek modda harcanmaz</span>`
+    : `<span class="v">${fmt(used)}<small style="font-size:12px;color:var(--muted)"> / ${fmt(DAY_LIMIT)}</small></span><div class="qbar"><i class="${pct > 90 ? 'bad' : pct > 70 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></i></div>`;
+  $('#summary').innerHTML = `
+    <div class="sum"><span class="k">${ready.length > 1 ? 'İki kanal toplam abone' : 'Abone'}</span><span class="v">${ready.length ? fmt(subs) : '–'}</span></div>
+    <div class="sum"><span class="k">Bu oturumda gelen izlenme</span><span class="v">${ready.length ? signed(gain) : '–'}</span></div>
+    <div class="sum"><span class="k">Canlı yayın</span><span class="v small">${lives.length ? lives.map(s => esc(s.info.title)).join(', ') : 'Şu an yok'}</span></div>
+    <div class="sum"><span class="k">API kotası (bugün)</span>${quota}</div>`;
+  void nCh;
+}
+
+function renderFeed() {
+  const box = $('#feed');
+  if (!S.feed.length) {
+    box.innerHTML = `<p class="feed-empty">Yeni video, canlı yayın, yorum, abone değişimi ve izlenme eşikleri burada birikir.</p>`;
+    return;
+  }
+  box.innerHTML = `<ol class="feed-list">${S.feed.map(e => `
+    <li class="ev k-${e.kind}" data-slot="${e.slot}">
+      <time>${tfm.format(e.t)}</time>
+      <div><div class="ev-top"><span class="ev-ch">${esc(e.ch)}</span><span class="kind">${KIND_LABEL[e.kind] || ''}</span></div>
+      <span class="ev-text">${e.href ? link(e.href, esc(e.text)) : esc(e.text)}</span></div>
+    </li>`).join('')}</ol>`;
+}
+
+function renderControls() {
+  const demo = S.mode === 'demo';
+  const mode = $('#mode');
+  mode.className = 'mode ' + (demo ? 'demo' : S.paused ? '' : 'on');
+  $('#mode-t').textContent = demo ? 'Örnek mod' : S.paused ? 'Duraklatıldı' : 'Takipte';
+  $('#demo-note').hidden = !demo;
+  $('#b-refresh').classList.toggle('busy', S.busy);
+  $('#b-pause').setAttribute('aria-pressed', String(S.paused));
+  $('#pause-t').textContent = S.paused ? 'Devam et' : 'Duraklat';
+  $('#pause-ts').textContent = S.paused ? 'Devam' : 'Dur';
+  $('#pause-ico').setAttribute('d', S.paused ? 'M7 5l12 7-12 7z' : 'M8 5v14M16 5v14');
+  $('#b-notify').setAttribute('aria-pressed', String(!!settings.notify));
+  $('#b-sound').setAttribute('aria-pressed', String(!!settings.sound));
+}
+function updateStatus() {
+  const el = $('#status');
+  let t;
+  if (S.busy) t = 'Güncelleniyor…';
+  else if (S.paused) t = 'Duraklatıldı';
+  else if (!S.lastUpdate) t = 'Başlıyor…';
+  else {
+    const left = Math.max(0, Math.round((S.nextAt - Date.now()) / 1000));
+    const l = left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : `${left} sn`;
+    t = `Güncellendi ${tfs.format(S.lastUpdate)} · sonraki ${l}`;
+  }
+  if (el.textContent !== t) el.textContent = t;
+}
+function renderAll() {
+  renderControls();
+  renderSummary();
+  S.slots.forEach(renderSlot);
+  renderFeed();
+  updateStatus();
+}
+
+/* ---------- ayarlar penceresi ---------- */
+const dlg = $('#dlg');
+function quotaEstimate() {
+  const iv = +$('#f-int').value || 60;
+  const n = [$('#f-ch0').value, $('#f-ch1').value].filter(v => v.trim()).length || 2;
+  const perDay = Math.round(unitsPerCycle(n) * 86400 / iv);
+  const perHour = Math.round(unitsPerCycle(n) * 3600 / iv);
+  const el = $('#quota-est');
+  el.className = 'hint' + (perDay > DAY_LIMIT ? ' warn' : '');
+  el.textContent = perDay > DAY_LIMIT
+    ? `Saatte ~${fmt(perHour)} birim. Panel 24 saat açık kalırsa ~${fmt(perDay)} birimle günlük 10.000 sınırını aşar; günde birkaç saat açık kalacaksa sorun yok.`
+    : `Saatte ~${fmt(perHour)} birim. Panel 24 saat açık kalsa bile ~${fmt(perDay)} birim, günlük 10.000 sınırının altında.`;
+}
+function openSettings() {
+  $('#f-key').value = settings.key;
+  $('#f-key').type = 'password'; $('#b-showkey').textContent = 'Göster';
+  $('#f-ch0').value = settings.ch[0];
+  $('#f-ch1').value = settings.ch[1];
+  $('#f-int').value = String([30, 60, 120, 300, 600].includes(settings.interval) ? settings.interval : 60);
+  $('#set-err').hidden = true;
+  $('#awake-row').hidden = !('wakeLock' in navigator);
+  $('#f-awake').checked = !!settings.awake;
+  quotaEstimate();
+  if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  setTimeout(() => (settings.key ? $('#f-ch0') : $('#f-key')).focus(), 30);
+}
+function closeSettings() { if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open'); }
+['#f-int', '#f-ch0', '#f-ch1'].forEach(id => $(id).addEventListener('input', quotaEstimate));
+$('#set-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const key = $('#f-key').value.trim();
+  const ch = [$('#f-ch0').value.trim(), $('#f-ch1').value.trim()];
+  const iv = +$('#f-int').value || 60;
+  const err = msg => { const el = $('#set-err'); el.textContent = msg; el.hidden = false; };
+  if (!key) return err('API anahtarını yapıştır. Nasıl alınacağı yukarıda, “API anahtarını nasıl alırım?” bölümünde.');
+  if (!/^[A-Za-z0-9_\-]{20,80}$/.test(key)) return err('Bu bir API anahtarına benzemiyor. Anahtarlar genelde “AIza” ile başlar ve 39 karakterdir; boşluk olmamalı.');
+  if (!ch[0] && !ch[1]) return err('En az bir kanal gir: @kanaladi ya da kanal linki.');
+  for (const c of ch) if (c && !parseChannel(c)) return err(`“${c}” okunamadı. @kanaladi ya da youtube.com/@kanaladi biçiminde yaz.`);
+  if (key !== settings.key) settings.resolved = {};
+  settings.key = key; settings.ch = ch; settings.interval = iv; settings.awake = $('#f-awake').checked;
+  saveSettings();
+  applyWake();
+  closeSettings();
+  S.paused = false;
+  start();
+});
+
+/* ---------- düğmeler ---------- */
+async function toggleNotify() {
+  if (settings.notify) { settings.notify = false; saveSettings(); renderControls(); return; }
+  if (!('Notification' in window)) {
+    toast({ kind: 'error', slot: -1, ch: '', text: isIOS && !isStandalone
+      ? "iPhone'da bildirim için: Safari'de Paylaş → Ana Ekrana Ekle'ye bas, paneli ana ekrandaki simgeden aç ve Bildirim'e orada dokun."
+      : 'Bu tarayıcı bildirim göstermiyor. Sayfa içi bildirimler ve ses çalışmaya devam eder.' });
+    return;
+  }
+  let p = Notification.permission;
+  if (p === 'default') { try { p = await Notification.requestPermission(); } catch (_) { p = 'denied'; } }
+  if (p === 'granted') {
+    settings.notify = true; saveSettings();
+    showNote(APP, 'Bildirimler açık. Kanallarında bir şey olunca burada göreceksin.', null, 'kk-test');
+  } else {
+    toast({ kind: 'error', slot: -1, ch: '', text: 'Tarayıcı masaüstü bildirimine izin vermedi. Adres çubuğundaki site ayarlarından izin verebilirsin; sayfa içi bildirimler ve ses yine çalışır.' });
+  }
+  renderControls();
+}
+$('#b-refresh').addEventListener('click', () => runCycle());
+$('#b-pause').addEventListener('click', () => {
+  S.paused = !S.paused;
+  if (!S.paused && Date.now() >= S.nextAt) runCycle();
+  renderControls(); updateStatus();
+});
+$('#b-notify').addEventListener('click', toggleNotify);
+$('#b-sound').addEventListener('click', () => {
+  settings.sound = !settings.sound; saveSettings(); renderControls();
+  if (settings.sound) chime('normal');
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'settings') openSettings();
+  else if (act === 'close') closeSettings();
+  else if (act === 'toggle-key') { const k = $('#f-key'); const show = k.type === 'password'; k.type = show ? 'text' : 'password'; b.textContent = show ? 'Gizle' : 'Göster'; }
+  else if (act === 'demo') { settings.key = ''; saveSettings(); closeSettings(); S.paused = false; start(); }
+  else if (act === 'clear-feed') { S.feed = []; renderFeed(); }
+});
+
+start();
+applyWake();
+})();
+</script>
+</body>
+</html>
