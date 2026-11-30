@@ -55,10 +55,13 @@ const HATA = {
   kanalyok: 'KANALLAR listesindeki kanalların hiçbiri bulunamadı. @kanaladi biçiminde yazdığından emin ol.'
 };
 
+function anahtar_() { return String(AYARLAR.YT_API_KEY || '').replace(/[\s'"]+/g, ''); }
+function konu_() { return String(AYARLAR.NTFY_KONU || '').replace(/[\s'"]+/g, ''); }
+
 function dogrula_() {
   const eksik = [];
-  if (!AYARLAR.YT_API_KEY || AYARLAR.YT_API_KEY.indexOf('BURAYA') === 0) eksik.push('YT_API_KEY');
-  if (!AYARLAR.NTFY_KONU || AYARLAR.NTFY_KONU.indexOf('BURAYA') === 0) eksik.push('NTFY_KONU');
+  if (!anahtar_() || anahtar_().indexOf('BURAYA') === 0) eksik.push('YT_API_KEY');
+  if (!konu_() || konu_().indexOf('BURAYA') === 0) eksik.push('NTFY_KONU');
   if (!AYARLAR.KANALLAR || !AYARLAR.KANALLAR.length) eksik.push('KANALLAR');
   if (eksik.length) throw new Error('AYARLAR bölümünde eksik var: ' + eksik.join(', '));
 }
@@ -71,6 +74,10 @@ function calis_(test) {
   } catch (e) {
     const kod = e.kod || 'other';
     Logger.log('Hata: ' + kod + ' ' + e.message);
+    if (kod === 'key') {
+      const k = anahtar_();
+      Logger.log('Kullanılan anahtar: ' + k.slice(0, 6) + '…' + k.slice(-4) + ' (' + k.length + ' karakter; doğru anahtar 39 karakter olur)');
+    }
     const meta = oku_('meta') || {};
     if (HATA[kod] && (meta.lastErr !== kod || test)) {
       try { ntfy_({ title: 'Kanal Bekçisi: sorun var', message: HATA[kod], tags: ['warning'] }); } catch (x) {}
@@ -84,6 +91,7 @@ function calis_(test) {
 
 function kontrol_(test) {
   dogrula_();
+  kuyruguGonder_();
   const ids = oku_('ids') || {};
   const meta = oku_('meta') || {};
   meta.noComments = meta.noComments || {};
@@ -224,7 +232,7 @@ function kontrol_(test) {
 
 function yt_(path, params) {
   const q = Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); });
-  q.push('key=' + encodeURIComponent(AYARLAR.YT_API_KEY));
+  q.push('key=' + encodeURIComponent(anahtar_()));
   let r;
   try {
     r = UrlFetchApp.fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + q.join('&'), { muteHttpExceptions: true });
@@ -249,10 +257,35 @@ function yt_(path, params) {
   return j || {};
 }
 
+// ntfy meşgulse (429) birkaç kez bekleyip tekrar dener; yine olmazsa bildirimi
+// kaybetmez, kuyruğa koyup bir sonraki turda gönderir.
+function ntfyGonder_(mesaj) {
+  const govde = JSON.stringify(Object.assign({}, mesaj, { topic: konu_() }));
+  const beklemeler = [0, 2000, 5000];
+  for (let i = 0; i < beklemeler.length; i++) {
+    if (beklemeler[i]) Utilities.sleep(beklemeler[i]);
+    let kod = -1;
+    try { kod = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: govde, muteHttpExceptions: true }).getResponseCode(); } catch (e) {}
+    if (kod >= 200 && kod < 300) return true;
+    if (kod !== -1 && kod !== 429 && kod < 500) { Logger.log('ntfy hatası: ' + kod); return false; }
+  }
+  return false;
+}
 function ntfy_(mesaj) {
-  const govde = Object.assign({ topic: AYARLAR.NTFY_KONU }, mesaj);
-  const r = UrlFetchApp.fetch('https://ntfy.sh/', { method: 'post', contentType: 'application/json', payload: JSON.stringify(govde), muteHttpExceptions: true });
-  if (r.getResponseCode() >= 400) Logger.log('ntfy hatası: ' + r.getResponseCode());
+  if (ntfyGonder_(mesaj)) return true;
+  const kuyruk = oku_('kuyruk') || [];
+  kuyruk.push(mesaj);
+  yaz_('kuyruk', kuyruk.slice(-15));
+  Logger.log('ntfy şu an meşgul; bildirim kuyruğa alındı, sonraki turda gönderilecek.');
+  return false;
+}
+function kuyruguGonder_() {
+  const kuyruk = oku_('kuyruk');
+  if (!kuyruk || !kuyruk.length) return;
+  const kalan = [];
+  kuyruk.forEach(function (m) { if (kalan.length || !ntfyGonder_(m)) kalan.push(m); });
+  if (kalan.length) yaz_('kuyruk', kalan); else PropertiesService.getScriptProperties().deleteProperty('kuyruk');
+  Logger.log('Bekleyen bildirimler: ' + (kuyruk.length - kalan.length) + ' gönderildi, ' + kalan.length + ' kaldı.');
 }
 
 function kanalCoz_(raw) {
